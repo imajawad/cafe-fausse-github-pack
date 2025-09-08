@@ -1,0 +1,44 @@
+services:
+  db:
+    image: postgres:16
+    container_name: cafe_fausse_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-cafe_fausse}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: cafe_fausse_api
+    restart: unless-stopped
+    environment:
+      # Container-to-container
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://postgres:postgres@db:5432/cafe_fausse}
+    depends_on:
+      - db
+    ports:
+      - "5000:5000"
+
+  web:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        # baked into the frontend at build time for browser requests
+        VITE_API_BASE_URL: "http://localhost:5000"
+    container_name: cafe_fausse_web
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "5173:5173"
+
+volumes:
+  pgdata:
